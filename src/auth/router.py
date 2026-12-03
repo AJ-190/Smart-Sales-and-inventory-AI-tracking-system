@@ -55,6 +55,23 @@ async def verify_user(email: schemas.Email, current_user=Depends(auth_deps.get_c
     return user
 
 
+@router.post("/unverify_user", response_model=us_schema.UserSignUpResponse)
+async def unverify_user(email: schemas.Email, current_user= Depends(auth_deps.role_checker([um.RoleEnum.super_admin])),
+                        session: AsyncSession = Depends(get_db)):
+    user = (
+        await session.execute(
+            select(um.Users).where(um.Users.email == email.email)
+            
+        )
+    ).scalar_one_or_none()
+    
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found, can't unverify user")
+    user.is_verified = False
+    await session.commit()
+    await session.refresh(user)
+    return user
+
 @router.post("/forgot_password")
 async def forgot_password(useremail: schemas.Email, session: AsyncSession = Depends(get_db)):
     if not await auth_service.get_user_by_email(useremail.email, session):

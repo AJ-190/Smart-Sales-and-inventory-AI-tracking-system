@@ -455,6 +455,7 @@ async def update_product(business_id, id, post: schemas.ProductUpdate, db: Async
     updates = post.model_dump(exclude_unset=True)
     if "barcode" in updates:
         updates["barcode"] = _normalize_barcode(updates["barcode"])
+        
         await _ensure_barcode_available(
             db, business_id, updates["barcode"], exclude_id=product.product_id
         )

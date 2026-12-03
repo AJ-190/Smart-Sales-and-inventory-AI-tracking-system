@@ -7,7 +7,7 @@ from src.users import schemas as users_schema
 from src.db.redis import check_jti_blocked
 from src.auth.utils import verify_token
 from src.config import get_settings
-
+from src.businesses import models as bm
 
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -87,6 +87,9 @@ async def get_current_user(
             and_(
                 um.BusinessMember.user_id == um.Users.user_id,
                 um.ACTIVE_MEMBERSHIP,
+                um.BusinessMember.business_id.in_(
+                    select(bm.Business.business_id).where(bm.Business.is_deleted == False)
+                ),
             ),
         )
         .where(um.Users.user_id == user_id)

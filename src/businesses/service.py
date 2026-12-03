@@ -87,7 +87,8 @@ async def my_businesses(db: AsyncSession, current_user):
                     ),
                 )
                 .where(um.BusinessMember.user_id == current_user.user_id)
-                .group_by(bm.Business.business_id)
+                .join(bm.Business, bm.Business.business_id == um.BusinessMember.business_id)
+                .where(bm.Business.is_deleted == False) .group_by(bm.Business.business_id)
             )
         ).all()
     )
@@ -252,6 +253,7 @@ async def get_business_key(business_id, db: AsyncSession, current_user):
                 select(bm.Business.business_key)
                 .join(um.BusinessMember, um.BusinessMember.business_id == bm.Business.business_id)
                 .where(bm.Business.business_id == business_id)
+                .where(bm.Business.is_deleted == False)
                 .where(bm.Business.is_active == True)
                 .where(um.BusinessMember.user_id == current_user.user_id)
                 .where(um.ACTIVE_MEMBERSHIP)
