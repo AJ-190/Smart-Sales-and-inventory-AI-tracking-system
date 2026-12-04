@@ -72,6 +72,14 @@ async def add_business(post, db: AsyncSession, current_user):
 
 
 async def my_businesses(db: AsyncSession, current_user):
+    my_business_ids = (
+        select(um.BusinessMember.business_id)
+        .where(
+            um.BusinessMember.user_id == current_user.user_id,
+            um.BusinessMember.business_id.isnot(None),
+            um.ACTIVE_MEMBERSHIP,
+        )
+    )
     businesses = (
         (
             await db.execute(
@@ -86,14 +94,13 @@ async def my_businesses(db: AsyncSession, current_user):
                         um.ACTIVE_MEMBERSHIP,
                     ),
                 )
-                .where(um.BusinessMember.user_id == current_user.user_id)
-                .join(bm.Business, bm.Business.business_id == um.BusinessMember.business_id)
-                .where(bm.Business.is_deleted == False) .group_by(bm.Business.business_id)
+                .where(bm.Business.business_id.in_(my_business_ids))
+                .where(bm.Business.is_deleted == False)
+                .where(bm.Business.is_active == True)
+                .group_by(bm.Business.business_id)
             )
         ).all()
     )
-    if not businesses:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No business found")
     return [
         {"business": row[0], "members": row[1]}
         for row in businesses
@@ -140,6 +147,8 @@ async def get_business(id, db: AsyncSession, current_user):
             ),
         )
         .where(bm.Business.business_id == id)
+        .where(bm.Business.is_deleted == False)
+        .where(bm.Business.is_active == True)
         .group_by(bm.Business.business_id)
     )
 
@@ -216,16 +225,20 @@ async def delete_business(id, db: AsyncSession, current_user):
     if not business:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Business with the ID: {id} not found")
 
-    if current_user.role != um.RoleEnum.super_admin or current_user.role != um.RoleEnum.admin:
-        is_member = (await db.execute(
+    if current_user.role != um.RoleEnum.super_admin:
+        is_admin_member = (await db.execute(
             select(um.BusinessMember).where(
                 um.BusinessMember.business_id == id,
                 um.BusinessMember.user_id == current_user.user_id,
+                um.BusinessMember.role.in_([um.RoleEnum.admin, um.RoleEnum.manager]),
                 um.ACTIVE_MEMBERSHIP,
             )
         )).scalars().first()
-        if not is_member:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized to delete this business")
+        if not is_admin_member:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized to delete this business")
+
+    if business.is_deleted:
+        return {"status": "success", "message": f"Business with the ID:{id} is already deleted"}
 
     business.is_deleted = True
     business.deleted_at = func.now()

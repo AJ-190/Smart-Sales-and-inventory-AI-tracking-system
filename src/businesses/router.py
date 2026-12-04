@@ -36,7 +36,7 @@ async def update_business(id: int, post: schemas.BusinessUpdate, db=Depends(get_
 
 
 @router.delete("/{id}", status_code=204)
-async def delete_business(id: int, db=Depends(get_db), current_user=Depends(auth_deps.role_checker([um.RoleEnum.super_admin, um.RoleEnum.admin]))):
+async def delete_business(id: int, db=Depends(get_db), current_user=Depends(auth_deps.get_current_user)):
     return await biz_service.delete_business(id, db, current_user)
 
 

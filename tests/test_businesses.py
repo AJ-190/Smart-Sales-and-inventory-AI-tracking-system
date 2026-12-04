@@ -86,3 +86,39 @@ def test_get_business_key(authorized_sup_client, test_get_businesses):
     assert res.status_code == 200
     key = schemas.Business_key(**res.json())
     print(key.business_key)
+
+
+def test_my_businesses_empty_returns_list(authorized_user_client):
+    res = authorized_user_client.get("/businesses/my_businesses")
+
+    assert res.status_code == 200
+    assert res.json() == []
+
+
+def test_delete_business_by_business_admin(authorized_user_client, authorized_user_client_cre_bus):
+    business_id = authorized_user_client_cre_bus[0].business_id
+
+    res = authorized_user_client.delete(f"/businesses/{business_id}")
+    assert res.status_code == 204
+
+    res = authorized_user_client.get("/businesses/my_businesses")
+    assert res.status_code == 200
+    ids = [row["business"]["business_id"] for row in res.json()]
+    assert business_id not in ids
+
+    res = authorized_user_client.get(f"/businesses/{business_id}")
+    assert res.status_code == 404
+
+
+def test_delete_business_unauthorized_member(authorized_user_client, test_get_businesses):
+    business_id = test_get_businesses[0].business.business_id
+
+    res = authorized_user_client.delete(f"/businesses/{business_id}")
+    assert res.status_code == 403
+
+
+def test_delete_business_is_idempotent(authorized_sup_client, test_get_businesses):
+    business_id = test_get_businesses[0].business.business_id
+
+    assert authorized_sup_client.delete(f"/businesses/{business_id}").status_code == 204
+    assert authorized_sup_client.delete(f"/businesses/{business_id}").status_code == 204
